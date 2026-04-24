@@ -1,0 +1,46 @@
+{
+  "name": "agent-sync",
+  "version": "1.1.0",
+  "description": "Sync skills, rules, MCP servers, and configurations between Claude Code and Codex",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "agent-sync": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "clean": "rm -rf dist"
+  },
+  "keywords": [
+    "claude-code",
+    "codex",
+    "mcp",
+    "ai-agents",
+    "skills",
+    "sync",
+    "cli",
+    "agents-md",
+    "claude-md"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jordanantonio/agent-sync.git"
+  },
+  "homepage": "https://github.com/jordanantonio/agent-sync#readme",
+  "bugs": {
+    "url": "https://github.com/jordanantonio/agent-sync/issues"
+  }
+}
