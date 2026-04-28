@@ -16,7 +16,7 @@ import {
   safeReadText,
   sha256,
 } from '../utils/index.js';
-import { parseFrontmatter } from './frontmatter.js';
+import { parseFrontmatter, serializeFrontmatter } from './frontmatter.js';
 
 const SKILL_FILENAME = 'SKILL.md';
 
@@ -175,3 +175,51 @@ export function hashSkillIR(skill: SkillIR): string {
     assets: skill.assets.map((a) => ({ path: a.relativePath, hash: a.hash })),
   });
 }
+
+export function normalizeSkillFrontmatterForTarget(
+  fm: SkillFrontmatter,
+  targetAgent: AgentType,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    name: fm.name,
+    description: fm.description,
+  };
+
+  if (fm.version) out.version = fm.version;
+  if (fm.license) out.license = fm.license;
+
+  if (targetAgent === 'claude') {
+    if (fm.allowedTools && fm.allowedTools.length > 0) {
+      out['allowed-tools'] = fm.allowedTools.join(', ');
+    }
+    if (fm.model) out.model = fm.model;
+    if (fm.userInvocable !== undefined) out['user-invocable'] = fm.userInvocable;
+    if (fm.disableModelInvocation !== undefined) {
+      out['disable-model-invocation'] = fm.disableModelInvocation;
+    }
+  } else {
+    // Codex skill frontmatter: keep standard fields and preserve optional hints cleanly
+    if (fm.allowedTools && fm.allowedTools.length > 0) {
+      out['allowed-tools'] = fm.allowedTools;
+    }
+    if (fm.model) out.model = fm.model;
+    if (fm.userInvocable !== undefined) out['user-invocable'] = fm.userInvocable;
+    if (fm.disableModelInvocation !== undefined) {
+      out['disable-model-invocation'] = fm.disableModelInvocation;
+    }
+  }
+
+  for (const [k, v] of Object.entries(fm.extra)) {
+    if (!(k in out)) {
+      out[k] = v;
+    }
+  }
+
+  return out;
+}
+
+export function serializeSkillMarkdown(skill: SkillIR, targetAgent: AgentType): string {
+  const fmData = normalizeSkillFrontmatterForTarget(skill.frontmatter, targetAgent);
+  return serializeFrontmatter(fmData, skill.body);
+}
+
