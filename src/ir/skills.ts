@@ -8,10 +8,13 @@ import type {
   SkillIR,
 } from '../types/index.js';
 import {
+  atomicWriteFile,
+  ensureDir,
   getMtimeMs,
   hashObject,
   listFilesRecursive,
   matchesIgnore,
+  removeEmptyDirs,
   safeReadBuffer,
   safeReadText,
   sha256,
@@ -222,4 +225,35 @@ export function serializeSkillMarkdown(skill: SkillIR, targetAgent: AgentType): 
   const fmData = normalizeSkillFrontmatterForTarget(skill.frontmatter, targetAgent);
   return serializeFrontmatter(fmData, skill.body);
 }
+
+export function writeSkillIR(
+  targetSkillDir: string,
+  skill: SkillIR,
+  targetAgent: AgentType,
+  ignorePatterns: readonly string[] = [],
+): void {
+  ensureDir(targetSkillDir);
+
+  const skillMdContent = serializeSkillMarkdown(skill, targetAgent);
+  atomicWriteFile(path.join(targetSkillDir, SKILL_FILENAME), skillMdContent);
+
+  const expectedAssetPaths = new Set<string>();
+  for (const asset of skill.assets) {
+    expectedAssetPaths.add(asset.relativePath);
+    const destPath = path.join(targetSkillDir, ...asset.relativePath.split('/'));
+    atomicWriteFile(destPath, asset.content);
+  }
+
+  // Remove stale asset files that no longer exist in source skill
+  for (const existingFile of listFilesRecursive(targetSkillDir)) {
+    const rel = path.relative(targetSkillDir, existingFile).split(path.sep).join('/');
+    if (rel === SKILL_FILENAME) continue;
+    if (matchesIgnore(rel, ignorePatterns)) continue;
+    if (!expectedAssetPaths.has(rel)) {
+      fs.unlinkSync(existingFile);
+      removeEmptyDirs(path.dirname(existingFile), targetSkillDir);
+    }
+  }
+}
+
 
