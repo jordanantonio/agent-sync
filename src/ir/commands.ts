@@ -2,13 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { AgentType, CommandIR, ItemScope } from '../types/index.js';
 import {
+  atomicWriteFile,
   getMtimeMs,
   hashObject,
   listFilesRecursive,
   matchesIgnore,
   safeReadText,
 } from '../utils/index.js';
-import { parseFrontmatter } from './frontmatter.js';
+import { parseFrontmatter, serializeFrontmatter } from './frontmatter.js';
 
 function parseAllowedTools(raw: unknown): string[] | undefined {
   if (Array.isArray(raw)) {
@@ -21,6 +22,32 @@ function parseAllowedTools(raw: unknown): string[] | undefined {
       .filter(Boolean);
   }
   return undefined;
+}
+
+export function toCanonicalPlaceholders(body: string, sourceAgent: AgentType): string {
+  let out = body;
+  if (sourceAgent === 'claude') {
+    out = out.replace(/\$ARGUMENTS\b/g, '{{ARGUMENTS}}');
+    out = out.replace(/\$([1-9])\b/g, '{{ARG_$1}}');
+  } else {
+    // Codex prompts support $ARGUMENTS, $1..$9, and sometimes {{args}} / {{input}}
+    out = out.replace(/\$ARGUMENTS\b/g, '{{ARGUMENTS}}');
+    out = out.replace(/\{\{\s*(?:args|arguments|input)\s*\}\}/gi, '{{ARGUMENTS}}');
+    out = out.replace(/\$([1-9])\b/g, '{{ARG_$1}}');
+  }
+  return out;
+}
+
+export function fromCanonicalPlaceholders(canonicalBody: string, targetAgent: AgentType): string {
+  let out = canonicalBody;
+  if (targetAgent === 'claude') {
+    out = out.replace(/\{\{ARGUMENTS\}\}/g, '$ARGUMENTS');
+    out = out.replace(/\{\{ARG_([1-9])\}\}/g, '$$$1');
+  } else {
+    out = out.replace(/\{\{ARGUMENTS\}\}/g, '$ARGUMENTS');
+    out = out.replace(/\{\{ARG_([1-9])\}\}/g, '$$$1');
+  }
+  return out;
 }
 
 export function readCommandIR(
@@ -66,7 +93,7 @@ export function readCommandIR(
           : undefined,
     allowedTools: parseAllowedTools(parsed.data['allowed-tools'] ?? parsed.data.allowedTools),
     frontmatterExtra,
-    canonicalBody: parsed.body.trim(),
+    canonicalBody: toCanonicalPlaceholders(parsed.body.trim(), agent),
     rawContent,
     mtimeMs: getMtimeMs(filePath),
   };
@@ -105,3 +132,31 @@ export function hashCommandIR(cmd: CommandIR): string {
     canonicalBody: cmd.canonicalBody,
   });
 }
+
+export function serializeCommandForTarget(cmd: CommandIR, targetAgent: AgentType): string {
+  const fm: Record<string, unknown> = {};
+  if (cmd.description) fm.description = cmd.description;
+  if (cmd.argumentHint) fm['argument-hint'] = cmd.argumentHint;
+  if (cmd.allowedTools && cmd.allowedTools.length > 0) {
+    fm['allowed-tools'] =
+      targetAgent === 'claude' ? cmd.allowedTools.join(', ') : cmd.allowedTools;
+  }
+  for (const [k, v] of Object.entries(cmd.frontmatterExtra)) {
+    if (!(k in fm)) fm[k] = v;
+  }
+
+  const body = fromCanonicalPlaceholders(cmd.canonicalBody, targetAgent);
+  return serializeFrontmatter(fm, body);
+}
+
+export function writeCommandIR(
+  commandsDir: string,
+  cmd: CommandIR,
+  targetAgent: AgentType,
+): string {
+  const targetPath = path.join(commandsDir, ...`${cmd.id}.md`.split('/'));
+  const serialized = serializeCommandForTarget(cmd, targetAgent);
+  atomicWriteFile(targetPath, serialized);
+  return serialized;
+}
+
