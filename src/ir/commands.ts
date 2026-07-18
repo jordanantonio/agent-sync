@@ -25,7 +25,7 @@ function parseAllowedTools(raw: unknown): string[] | undefined {
 }
 
 export function toCanonicalPlaceholders(body: string, sourceAgent: AgentType): string {
-  let out = body;
+  let out = body.replace(/\r\n/g, '\n');
   if (sourceAgent === 'claude') {
     out = out.replace(/\$ARGUMENTS\b/g, '{{ARGUMENTS}}');
     out = out.replace(/\$([1-9])\b/g, '{{ARG_$1}}');

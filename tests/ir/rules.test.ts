@@ -105,4 +105,15 @@ describe('rules IR', () => {
     const forClaude = serializeRulesForTarget(ir, 'claude');
     expect(forClaude).toBe('Shared line\nMore shared\n');
   });
+
+  it('normalizes CRLF line endings so hashes match LF files', () => {
+    const lfFile = path.join(tmpDir, 'CLAUDE.md');
+    const crlfFile = path.join(tmpDir, 'AGENTS.md');
+    fs.writeFileSync(lfFile, '# Rules\nLine 1\nLine 2\n', 'utf8');
+    fs.writeFileSync(crlfFile, '# Rules\r\nLine 1\r\nLine 2\r\n', 'utf8');
+
+    const lfIR = readRulesIR(lfFile, 'claude', 'project')!;
+    const crlfIR = readRulesIR(crlfFile, 'codex', 'project')!;
+    expect(hashRulesIR(lfIR)).toBe(hashRulesIR(crlfIR));
+  });
 });

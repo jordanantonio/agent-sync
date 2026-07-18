@@ -5,7 +5,7 @@ const START_MARKER_RE = /^<!--\s*agent-sync:(claude-only|codex-only)\s*-->$/;
 const END_MARKER_RE = /^<!--\s*(?:\/agent-sync:(?:claude-only|codex-only)|agent-sync:end)\s*-->$/;
 
 export function parseRuleBlocks(rawContent: string): RuleBlock[] {
-  const lines = rawContent.split('\n');
+  const lines = rawContent.replace(/\r\n/g, '\n').split('\n');
   const blocks: RuleBlock[] = [];
   let currentType: RuleBlock['type'] = 'shared';
   let buffer: string[] = [];
