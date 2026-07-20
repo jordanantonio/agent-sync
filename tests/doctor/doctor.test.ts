@@ -88,4 +88,25 @@ describe('doctor diagnostics', () => {
     expect(codes).toContain('BROKEN_SYMLINK');
     expect(codes).toContain('MCP_MISSING_ENV');
   });
+
+  it('reports informational notice when Claude settings.json contains hooks', () => {
+    fs.mkdirSync(path.join(projectDir, '.claude'), { recursive: true });
+    fs.writeFileSync(
+      path.join(projectDir, '.claude', 'settings.json'),
+      JSON.stringify({
+        permissions: { allow: ['Bash(npm test:*)'] },
+        hooks: { PreToolUse: [] },
+      }),
+      'utf8',
+    );
+
+    const report = runDoctor({
+      projectRoot: projectDir,
+      homeDir,
+      scope: 'project',
+    });
+
+    expect(report.ok).toBe(true);
+    expect(report.issues.some((i) => i.code === 'CLAUDE_SETTINGS_HOOKS')).toBe(true);
+  });
 });

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { CONFIG_FILENAME, loadConfig } from '../config/index.js';
 import { discoverConfigs } from '../discovery/index.js';
-import { readMcpServers } from '../ir/index.js';
+import { readClaudeSettingsSummary, readMcpServers } from '../ir/index.js';
 import type { DiscoveredAgentPaths, SyncScope } from '../types/index.js';
 import { validateBrokenSymlinks, validateMcpEnvVars } from './checks.js';
 import { validateCommandsDir, validateSkillsDir } from './frontmatter.js';
@@ -30,7 +30,23 @@ function checkAgentPaths(
   if (paths.agent === 'claude') {
     issues.push(...validateJsonFile(paths.mcpFile));
     if (paths.settingsFile) {
-      issues.push(...validateJsonFile(paths.settingsFile));
+      const settingsSyntaxIssues = validateJsonFile(paths.settingsFile);
+      issues.push(...settingsSyntaxIssues);
+      if (settingsSyntaxIssues.length === 0) {
+        try {
+          const summary = readClaudeSettingsSummary(paths.settingsFile);
+          if (summary && summary.hookEvents.length > 0) {
+            issues.push({
+              severity: 'info',
+              code: 'CLAUDE_SETTINGS_HOOKS',
+              file: paths.settingsFile,
+              message: `Found ${summary.hookEvents.length} Claude hook event(s) (${summary.hookEvents.join(', ')}) — hooks are Claude-specific and not synced to Codex`,
+            });
+          }
+        } catch {
+          // Handled by syntax validator
+        }
+      }
     }
   } else {
     issues.push(...validateTomlFile(paths.mcpFile));
