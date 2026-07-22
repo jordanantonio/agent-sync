@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { Command } from 'commander';
+import { Command, InvalidArgumentError, Option } from 'commander';
 import pc from 'picocolors';
 import {
   runDiffCommand,
@@ -11,6 +11,24 @@ import {
   runWatchCommand,
 } from './commands/index.js';
 import type { AgentType, ConflictStrategy, SyncDirection, SyncScope } from './types/index.js';
+
+function scopeOption(): Option {
+  return new Option('--scope <scope>', 'Config scope').choices(['project', 'global', 'all']);
+}
+
+function strategyOption(): Option {
+  return new Option('--strategy <strategy>', 'Conflict resolution').choices([
+    'claude', 'codex', 'newest', 'fail',
+  ]);
+}
+
+function parseDebounce(value: string): number {
+  const ms = Number(value);
+  if (!/^\d+$/.test(value) || ms > 2_147_483_647) {
+    throw new InvalidArgumentError('Expected an integer between 0 and 2147483647 milliseconds.');
+  }
+  return ms;
+}
 
 export function createProgram(): Command {
   const program = new Command();
@@ -24,7 +42,7 @@ export function createProgram(): Command {
   program
     .command('status')
     .description('Show detected Claude Code & Codex configs, drift status, and out-of-sync items')
-    .option('--scope <scope>', 'Config scope: project | global | all')
+    .addOption(scopeOption())
     .option('--only <categories>', 'Comma-separated categories: rules,skills,mcp,commands')
     .option('--json', 'Output machine-readable JSON')
     .action((opts) => {
@@ -41,7 +59,7 @@ export function createProgram(): Command {
   program
     .command('diff')
     .description('Show detailed colorized diffs across rules, skills, MCP servers, and commands')
-    .option('--scope <scope>', 'Config scope: project | global | all')
+    .addOption(scopeOption())
     .option('--only <categories>', 'Comma-separated categories: rules,skills,mcp,commands')
     .option('--json', 'Output machine-readable JSON')
     .option('--no-color', 'Disable ANSI colors')
@@ -60,13 +78,13 @@ export function createProgram(): Command {
   program
     .command('sync')
     .description('Synchronize rules, skills, MCP servers, and commands between Claude Code and Codex')
-    .option('--from <agent>', 'Source agent: claude | codex')
-    .option('--to <agent>', 'Target agent: claude | codex')
-    .option('--bidirectional', 'Run bidirectional 3-way sync')
+    .addOption(new Option('--from <agent>', 'Source agent').choices(['claude', 'codex']))
+    .addOption(new Option('--to <agent>', 'Target agent').choices(['claude', 'codex']))
+    .addOption(new Option('--bidirectional', 'Run bidirectional 3-way sync').conflicts(['from', 'to']))
     .option('--dry-run', 'Preview changes without writing files')
-    .option('--scope <scope>', 'Config scope: project | global | all')
+    .addOption(scopeOption())
     .option('--only <categories>', 'Comma-separated categories: rules,skills,mcp,commands')
-    .option('--strategy <strategy>', 'Conflict resolution: claude | codex | newest | fail')
+    .addOption(strategyOption())
     .option('--no-backup', 'Skip automatic timestamped backup before writing')
     .option('--prune', 'Propagate deletions to the target agent')
     .action((opts) => {
@@ -89,13 +107,13 @@ export function createProgram(): Command {
   program
     .command('watch')
     .description('Watch Claude Code and Codex config files and auto-sync on change')
-    .option('--from <agent>', 'Source agent: claude | codex')
-    .option('--to <agent>', 'Target agent: claude | codex')
-    .option('--bidirectional', 'Run bidirectional 3-way sync')
-    .option('--scope <scope>', 'Config scope: project | global | all')
+    .addOption(new Option('--from <agent>', 'Source agent').choices(['claude', 'codex']))
+    .addOption(new Option('--to <agent>', 'Target agent').choices(['claude', 'codex']))
+    .addOption(new Option('--bidirectional', 'Run bidirectional 3-way sync').conflicts(['from', 'to']))
+    .addOption(scopeOption())
     .option('--only <categories>', 'Comma-separated categories: rules,skills,mcp,commands')
-    .option('--strategy <strategy>', 'Conflict resolution: claude | codex | newest | fail')
-    .option('--debounce <ms>', 'Debounce delay in milliseconds', (v) => Number(v))
+    .addOption(strategyOption())
+    .option('--debounce <ms>', 'Debounce delay in milliseconds', parseDebounce)
     .option('--no-backup', 'Skip automatic backup on each watch sync')
     .option('--prune', 'Propagate deletions to the target agent')
     .action(async (opts) => {
@@ -118,9 +136,11 @@ export function createProgram(): Command {
   program
     .command('init')
     .description('Generate .agentsyncrc.json with default sync direction and ignore patterns')
-    .option('--direction <direction>', 'Default direction: bidirectional | claude-to-codex | codex-to-claude')
-    .option('--scope <scope>', 'Default scope: project | global | all')
-    .option('--strategy <strategy>', 'Default conflict strategy: newest | claude | codex | fail')
+    .addOption(new Option('--direction <direction>', 'Default direction').choices([
+      'bidirectional', 'claude-to-codex', 'codex-to-claude',
+    ]))
+    .addOption(scopeOption())
+    .addOption(strategyOption())
     .option('--force', 'Overwrite existing .agentsyncrc.json')
     .action((opts) => {
       const parent = program.opts();
@@ -137,7 +157,7 @@ export function createProgram(): Command {
   program
     .command('doctor')
     .description('Validate YAML frontmatter, TOML/JSON syntax, symlinks, and MCP env vars')
-    .option('--scope <scope>', 'Config scope: project | global | all')
+    .addOption(scopeOption())
     .option('--json', 'Output machine-readable JSON')
     .action((opts) => {
       const parent = program.opts();

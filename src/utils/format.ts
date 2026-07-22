@@ -62,13 +62,16 @@ export function formatActionBadge(action: PlannedAction): string {
 }
 
 export function parseOnlyCategories(raw?: string): ArtifactCategory[] | undefined {
-  if (!raw) return undefined;
+  if (raw === undefined) return undefined;
   const valid = new Set<string>(ALL_CATEGORIES);
   const parsed = raw
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 
+  if (!parsed.length) {
+    throw new Error('--only requires at least one category');
+  }
   for (const item of parsed) {
     if (!valid.has(item)) {
       throw new Error(

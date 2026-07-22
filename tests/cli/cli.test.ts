@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,6 +40,28 @@ describe('CLI end-to-end', () => {
     expect(out).toContain('watch');
     expect(out).toContain('doctor');
     expect(out).toContain('rollback');
+  });
+
+  it.each([
+    ['init', '--direction', 'sideways'],
+    ['init', '--scope', 'everywhere'],
+    ['sync', '--strategy', 'latest'],
+    ['sync', '--from', 'cluade'],
+    ['sync', '--to', 'code'],
+    ['sync', '--only', ''],
+    ['sync', '--bidirectional', '--from', 'claude'],
+    ['watch', '--debounce', '-1'],
+    ['watch', '--debounce', 'soon'],
+  ])('rejects invalid arguments before writing files (%s %s %s)', (...args) => {
+    const result = spawnSync(process.execPath, [CLI_PATH, ...args], {
+      cwd: projectDir,
+      env: { ...process.env, HOME: homeDir, NO_COLOR: '1' },
+      encoding: 'utf8',
+      timeout: 3000,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(args[1]);
+    expect(fs.readdirSync(projectDir)).toEqual([]);
   });
 
   it('runs init, status, diff, sync, doctor, and rollback end-to-end', () => {
