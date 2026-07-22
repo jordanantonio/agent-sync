@@ -10,6 +10,7 @@ export interface CodexMcpEntry {
   url?: string;
   http_headers?: Record<string, string>;
   headers?: Record<string, string>;
+  bearer_token_env_var?: string;
   enabled?: boolean;
   tool_timeout_sec?: number;
 }
@@ -61,7 +62,11 @@ export function readCodexMcpFile(
     const entry = entryRaw as CodexMcpEntry;
     const args = Array.isArray(entry.args) ? entry.args.map(String) : undefined;
     const env = toStringRecord(entry.env);
-    const headers = toStringRecord(entry.http_headers ?? entry.headers);
+    const headers = toStringRecord(entry.http_headers ?? entry.headers) ?? {};
+    if (entry.bearer_token_env_var && !headers.Authorization) {
+      headers.Authorization = `Bearer \${${entry.bearer_token_env_var}}`;
+    }
+    const finalHeaders = Object.keys(headers).length > 0 ? headers : undefined;
 
     result.set(name, {
       id: name,
@@ -75,7 +80,7 @@ export function readCodexMcpFile(
       env,
       cwd: entry.cwd,
       url: entry.url,
-      headers,
+      headers: finalHeaders,
       enabled: typeof entry.enabled === 'boolean' ? entry.enabled : undefined,
       timeoutMs:
         typeof entry.tool_timeout_sec === 'number'

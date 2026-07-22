@@ -98,4 +98,15 @@ describe('MCP JSON <-> TOML translation', () => {
     expect(updatedToml).toContain('model = "o3"');
     expect(updatedToml).toContain('approval_policy = "on-request"');
   });
+
+  it('translates Codex bearer_token_env_var into Authorization Bearer header', () => {
+    const codexToml = path.join(tmpDir, 'bearer.toml');
+    fs.writeFileSync(
+      codexToml,
+      '[mcp_servers.notion]\nurl = "https://mcp.notion.com/mcp"\nbearer_token_env_var = "NOTION_TOKEN"\n',
+      'utf8',
+    );
+    const servers = readCodexMcpFile(codexToml, 'project');
+    expect(servers.get('notion')?.headers?.Authorization).toBe('Bearer ${NOTION_TOKEN}');
+  });
 });
