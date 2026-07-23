@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runSync } from '../../src/sync/index.js';
+import { restoreBackupSnapshot, runSync } from '../../src/sync/index.js';
 
 describe('bidirectional sync, conflicts, and dry-run', () => {
   let tmpDir: string;
@@ -61,6 +61,22 @@ describe('bidirectional sync, conflicts, and dry-run', () => {
     expect(codexWins.execution.conflicts).toHaveLength(0);
     expect(codexWins.execution.applied).toHaveLength(1);
     expect(fs.readFileSync(claudeRules, 'utf8')).toBe('# Rules v2 from Codex\n');
+  });
+
+  it('restores the previous comparison base when rolling back a second sync', () => {
+    const options = { projectRoot: projectDir, homeDir, scope: 'project', strategy: 'fail' } as const;
+    const source = path.join(projectDir, 'CLAUDE.md');
+    fs.writeFileSync(source, 'First version\n');
+    const initial = runSync(options);
+    const previousState = fs.readFileSync(initial.prepared.statePath, 'utf8');
+
+    fs.writeFileSync(source, 'Second version\n');
+    const update = runSync(options);
+    restoreBackupSnapshot(update.prepared.backupDir, update.execution.backup!.id);
+
+    expect(fs.readFileSync(initial.prepared.statePath, 'utf8')).toBe(previousState);
+    const retry = runSync({ ...options, dryRun: true });
+    expect(retry.execution.applied.map((item) => item.action)).toEqual(['write-codex']);
   });
 
   it('does not write any files or backups during --dry-run', () => {

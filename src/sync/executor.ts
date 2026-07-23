@@ -118,6 +118,8 @@ export function executeSyncPlan(
   let backup: BackupSnapshotMetadata | null = null;
   if (options.backupEnabled !== false && options.backupDir) {
     const mutationPaths = collectMutationPaths(plan, discovery);
+    // Rollback must restore the three-way comparison base along with the target files.
+    if (options.statePath) mutationPaths.push(options.statePath);
     if (mutationPaths.length > 0) {
       backup = createBackupSnapshot(options.backupDir, mutationPaths, `sync:${plan.direction}`);
       if (options.maxSnapshots && options.maxSnapshots > 0) {

@@ -119,6 +119,7 @@ describe('CLI end-to-end', () => {
 
     const rollbackOut = runCli(['rollback'], projectDir, homeDir);
     expect(rollbackOut).toContain('Restored backup snapshot');
+    expect(fs.existsSync(path.join(projectDir, '.agent-sync-state.json'))).toBe(false);
     expect(fs.existsSync(path.join(projectDir, 'AGENTS.md'))).toBe(false);
   });
 });
