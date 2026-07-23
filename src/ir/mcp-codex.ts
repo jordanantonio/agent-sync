@@ -101,16 +101,22 @@ export function serializeCodexMcpEntry(server: McpServerIR): Record<string, unkn
   if (server.url) entry.url = server.url;
   if (server.enabled !== undefined) entry.enabled = server.enabled;
   if (server.timeoutMs !== undefined) {
-    entry.tool_timeout_sec = Math.round(server.timeoutMs / 1000);
+    entry.tool_timeout_sec = server.timeoutMs / 1000;
   }
   if (server.env && Object.keys(server.env).length > 0) {
     entry.env = Object.fromEntries(
       Object.entries(server.env).sort(([a], [b]) => a.localeCompare(b)),
     );
   }
-  if (server.headers && Object.keys(server.headers).length > 0) {
+  const headers = { ...server.headers };
+  const token = /^Bearer \$\{([A-Za-z_][A-Za-z0-9_]*)\}$/.exec(headers.Authorization ?? '');
+  if (token) {
+    entry.bearer_token_env_var = token[1];
+    delete headers.Authorization;
+  }
+  if (Object.keys(headers).length > 0) {
     entry.http_headers = Object.fromEntries(
-      Object.entries(server.headers).sort(([a], [b]) => a.localeCompare(b)),
+      Object.entries(headers).sort(([a], [b]) => a.localeCompare(b)),
     );
   }
   return entry;

@@ -59,7 +59,8 @@ describe('MCP JSON <-> TOML translation', () => {
     expect(tomlOut).toContain('[mcp_servers.github]');
     expect(tomlOut).toContain('[mcp_servers.github.env]');
     expect(tomlOut).toContain('[mcp_servers.linear]');
-    expect(tomlOut).toContain('[mcp_servers.linear.http_headers]');
+    expect(tomlOut).toContain('bearer_token_env_var = "LINEAR_API_KEY"');
+    expect(tomlOut).not.toContain('http_headers');
 
     const codexServers = readCodexMcpFile(codexPath, 'project');
     expect(codexServers.size).toBe(2);
@@ -69,6 +70,39 @@ describe('MCP JSON <-> TOML translation', () => {
     expect(hashMcpServerIR(codexServers.get('linear')!)).toBe(
       hashMcpServerIR(claudeServers.get('linear')!),
     );
+  });
+
+  it('keeps native bearer references, other headers, enabled state and fractional timeouts', () => {
+    const codex = path.join(tmpDir, 'config.toml');
+    const claude = path.join(tmpDir, '.mcp.json');
+    fs.writeFileSync(codex, [
+      '[mcp_servers.docs]',
+      'url = "https://example.org/mcp"',
+      'enabled = true',
+      'tool_timeout_sec = 1.25',
+      'bearer_token_env_var = "DOCS_TOKEN"',
+      '[mcp_servers.docs.http_headers]',
+      'Accept = "application/json"',
+    ].join('\n'));
+
+    const original = readCodexMcpFile(codex, 'project');
+    writeClaudeMcpFile(claude, original);
+    const translated = readClaudeMcpFile(claude, 'project');
+    const toml = writeCodexMcpFile(codex, translated);
+    expect(toml).toContain('bearer_token_env_var = "DOCS_TOKEN"');
+    expect(toml).toContain('Accept = "application/json"');
+    expect(toml).not.toContain('Authorization');
+    expect(translated.get('docs')?.headers?.Authorization).toBe('Bearer ${DOCS_TOKEN}');
+    expect(hashMcpServerIR(readCodexMcpFile(codex, 'project').get('docs')!))
+      .toBe(hashMcpServerIR(original.get('docs')!));
+  });
+
+  it('retains literal authorization headers as HTTP headers', () => {
+    const codex = path.join(tmpDir, 'config.toml');
+    fs.writeFileSync(codex, '[mcp_servers.docs.http_headers]\nAuthorization = "Bearer literal"\n');
+    const toml = writeCodexMcpFile(codex, readCodexMcpFile(codex, 'project'));
+    expect(toml).toContain('Authorization = "Bearer literal"');
+    expect(toml).not.toContain('bearer_token_env_var');
   });
 
   it('preserves unrelated keys in ~/.claude.json and config.toml', () => {

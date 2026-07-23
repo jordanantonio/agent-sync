@@ -107,8 +107,8 @@ export function serializeClaudeMcpEntry(server: McpServerIR): ClaudeMcpEntry {
       Object.entries(server.headers).sort(([a], [b]) => a.localeCompare(b)),
     );
   }
-  if (server.enabled === false) {
-    entry.disabled = true;
+  if (server.enabled !== undefined) {
+    entry.disabled = !server.enabled;
   }
   if (server.timeoutMs !== undefined) {
     entry.timeout = server.timeoutMs;
