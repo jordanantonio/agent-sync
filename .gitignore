@@ -5,3 +5,4 @@ coverage/
 *.log
 .agent-sync-state.json
 .agent-sync-backups/
+agent-sync-*.tgz
