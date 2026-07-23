@@ -97,6 +97,36 @@ describe('bidirectional sync, conflicts, and dry-run', () => {
     expect(fs.existsSync(report.prepared.statePath)).toBe(false);
   });
 
+  it('records matching files as the baseline for later single-sided edits', () => {
+    const options = { projectRoot: projectDir, homeDir, scope: 'project', strategy: 'fail' } as const;
+    const claude = path.join(projectDir, 'CLAUDE.md');
+    const codex = path.join(projectDir, 'AGENTS.md');
+    fs.writeFileSync(claude, 'Shared\n');
+    fs.writeFileSync(codex, 'Shared\n');
+    const initial = runSync(options);
+    expect(initial.execution.applied).toHaveLength(0);
+    expect(initial.execution.backup).toBeNull();
+
+    fs.writeFileSync(codex, 'Updated\n');
+    expect(runSync(options).execution.conflicts).toHaveLength(0);
+    expect(fs.readFileSync(claude, 'utf8')).toBe('Updated\n');
+  });
+
+  it('requires prune when the selected conflict winner deleted an edited item', () => {
+    const options = { projectRoot: projectDir, homeDir, scope: 'project', strategy: 'claude' } as const;
+    const claude = path.join(projectDir, 'CLAUDE.md');
+    const codex = path.join(projectDir, 'AGENTS.md');
+    fs.writeFileSync(claude, 'Shared\n');
+    runSync(options);
+    fs.unlinkSync(claude);
+    fs.writeFileSync(codex, 'Keep this edit\n');
+
+    expect(runSync(options).execution.conflicts).toHaveLength(1);
+    expect(fs.readFileSync(codex, 'utf8')).toBe('Keep this edit\n');
+    runSync({ ...options, prune: true });
+    expect(fs.existsSync(codex)).toBe(false);
+  });
+
   it('propagates deletions when prune=true', () => {
     const claudeCmds = path.join(projectDir, '.claude', 'commands');
     fs.mkdirSync(claudeCmds, { recursive: true });

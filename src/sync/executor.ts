@@ -105,7 +105,11 @@ export function executeSyncPlan(
     };
   }
 
-  if (dryRun || actionable.length === 0) {
+  // Matching files can establish a new baseline even when no copy is needed.
+  const baselineChanged = skipped.some(
+    (item) => item.status === 'in-sync' && item.claudeHash !== item.baseHash,
+  );
+  if (dryRun || (actionable.length === 0 && !baselineChanged)) {
     return {
       applied: actionable,
       skipped,
@@ -116,7 +120,7 @@ export function executeSyncPlan(
   }
 
   let backup: BackupSnapshotMetadata | null = null;
-  if (options.backupEnabled !== false && options.backupDir) {
+  if (actionable.length > 0 && options.backupEnabled !== false && options.backupDir) {
     const mutationPaths = collectMutationPaths(plan, discovery);
     // Rollback must restore the three-way comparison base along with the target files.
     if (options.statePath) mutationPaths.push(options.statePath);

@@ -253,6 +253,10 @@ function decideBidirectional(
       if (!resolution.resolved) {
         return { action: 'conflict', reason: resolution.reason };
       }
+      const winnerHash = resolution.winner === 'claude' ? entry.claudeHash : entry.codexHash;
+      if (winnerHash === null && !prune) {
+        return { action: 'conflict', reason: 'Resolving this conflict would delete an edited item without --prune' };
+      }
       if (resolution.winner === 'claude') {
         return entry.claudeHash !== null
           ? { action: 'write-codex', reason: resolution.reason }
